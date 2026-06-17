@@ -39,11 +39,16 @@ except:
 
 from .cache import disk_cache
 
+# Base directory for on-disk embedding caches. Override with the DKPS_CACHE_DIR
+# env var to relocate the whole cache tree (e.g. to a shared or larger disk).
+# Resolved at import time, so set it before importing dkps.embed.
+_CACHE_BASE = os.path.join(os.environ.get('DKPS_CACHE_DIR', './.cache'), 'embed')
+
 # --
 # Provider-specific chunk functions
 
 # Google
-@disk_cache(cache_dir='./.cache/embed/google', verbose=False, ignore_fields=['client'])
+@disk_cache(cache_dir=os.path.join(_CACHE_BASE, 'google'), verbose=False, ignore_fields=['client'])
 async def _aembed_google_chunk(chunk_id, client, chunk, model):
     chunk_response = await client.aio.models.embed_content(
         model    = model,
@@ -75,7 +80,7 @@ class JinaClient:
             res.raise_for_status()
             return res.json()
 
-@disk_cache(cache_dir="./.cache/embed/jina", verbose=False, ignore_fields=['client'])
+@disk_cache(cache_dir=os.path.join(_CACHE_BASE, 'jina'), verbose=False, ignore_fields=['client'])
 async def _aembed_jina_chunk(chunk_id, client, chunk, model):
     data = await client.embed(chunk, model)
     return chunk_id, np.array([item['embedding'] for item in data['data']])
@@ -104,7 +109,7 @@ class OpenRouterClient:
         )
         return response
 
-@disk_cache(cache_dir="./.cache/embed/openrouter", verbose=False, ignore_fields=['client'])
+@disk_cache(cache_dir=os.path.join(_CACHE_BASE, 'openrouter'), verbose=False, ignore_fields=['client'])
 async def _aembed_openrouter_chunk(chunk_id, client, chunk, model):
     # OpenRouter uses sync OpenAI client, run in executor
     loop = asyncio.get_event_loop()
@@ -123,7 +128,7 @@ class LiteLLMClient:
         )
         return response
 
-@disk_cache(cache_dir="./.cache/embed/litellm", verbose=False, ignore_fields=['client'])
+@disk_cache(cache_dir=os.path.join(_CACHE_BASE, 'litellm'), verbose=False, ignore_fields=['client'])
 async def _aembed_litellm_chunk(chunk_id, client, chunk, model):
     # LiteLLM is sync, run in executor
     loop = asyncio.get_event_loop()
@@ -148,7 +153,7 @@ class HuggingFaceClient:
         embeddings = [np.array(x) for x in result]
         return np.array(embeddings)
 
-@disk_cache(cache_dir="./.cache/embed/huggingface", verbose=False, ignore_fields=['client'])
+@disk_cache(cache_dir=os.path.join(_CACHE_BASE, 'huggingface'), verbose=False, ignore_fields=['client'])
 async def _aembed_huggingface_chunk(chunk_id, client, chunk, model):
     # HuggingFace client is sync, run in executor
     loop = asyncio.get_event_loop()
@@ -177,7 +182,7 @@ class SentenceTransformersClient:
         
         return embeddings
 
-@disk_cache(cache_dir="./.cache/embed/sentence_transformers", verbose=False, ignore_fields=['client'])
+@disk_cache(cache_dir=os.path.join(_CACHE_BASE, 'sentence_transformers'), verbose=False, ignore_fields=['client'])
 async def _aembed_sentence_transformers_chunk(chunk_id, client, chunk, model):
     # Sentence Transformers is sync, run in executor
     loop = asyncio.get_event_loop()
@@ -256,7 +261,7 @@ async def _aembed_api(provider, input_strs, chunk_size=50, max_concurrency=5, mo
     return np.concatenate(out)
 
 # jlai
-@disk_cache(cache_dir="./.cache/embed/jlai_tei", verbose=False, ignore_fields=['client'])
+@disk_cache(cache_dir=os.path.join(_CACHE_BASE, 'jlai_tei'), verbose=False, ignore_fields=['client'])
 def _embed_jlai_tei(input_strs, model='nomic-ai/nomic-embed-text-v1', **kwargs):
     assert isinstance(input_strs, list), 'input_strs must be a list'
     
